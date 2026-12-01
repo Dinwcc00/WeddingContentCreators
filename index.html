@@ -137,6 +137,42 @@
       transition: 0.2s;
     }
     .btn-force-sync:hover { background: var(--accent); color: white; }
+
+    /* Month-Year Picker Dropdown */
+    .month-year-dropdown {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+      min-width: 220px;
+      padding: 0.5rem;
+      z-index: 1060;
+    }
+    .month-year-dropdown .month-btn {
+      flex: 1;
+      padding: 0.45rem 0.5rem;
+      font-size: 0.85rem;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink);
+      cursor: pointer;
+      text-align: center;
+    }
+    .month-year-dropdown .month-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-hover);
+    }
+    .month-year-dropdown .month-btn.active {
+      background: var(--accent);
+      color: white;
+      border-color: var(--accent);
+    }
+    .month-year-dropdown hr {
+      border-color: var(--line);
+      margin: 0.5rem 0;
+    }
   </style>
 </head>
 <body>
@@ -201,7 +237,19 @@
         <div class="cal-wrapper text-center">
           <div class="cal-header">
             <button class="cal-nav-btn" id="prevMonth"><i class="bi bi-chevron-left"></i></button>
-            <h3 id="monthLabel">Loading...</h3>
+            <div class="position-relative d-inline-block" id="monthYearPicker">
+              <button type="button" class="btn btn-outline py-2 px-5" id="monthYearBtn" style="min-width: 160px;" onclick="toggleMonthYearDropdown()">
+                <span id="monthYearDisplay">January 2027</span> <i class="bi bi-chevron-down ms-1"></i>
+              </button>
+              <div id="monthYearDropdown" class="month-year-dropdown position-absolute z-3" style="display: none; top: 110%; left: 50%; transform: translateX(-50%);">
+                <div class="p-2">
+                  <div class="row g-1" id="monthGrid"></div>
+                  <hr class="my-2">
+                  <label class="form-label small mb-1 d-block">Year</label>
+                  <select id="selectYearDropdown" class="form-select form-select-sm"></select>
+                </div>
+              </div>
+            </div>
             <button class="cal-nav-btn" id="nextMonth"><i class="bi bi-chevron-right"></i></button>
           </div>
           
@@ -397,6 +445,18 @@
               <label class="form-label">Nota</label>
               <textarea class="form-control" name="note" id="inputNote" rows="3" placeholder="Nota tambahan"></textarea>
             </div>
+            <div class="col-md-4">
+              <label class="form-label">Deposit (RM)</label>
+              <input type="number" class="form-control" name="deposit" id="inputDeposit" min="0" step="0.01" placeholder="0.00">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Baki / Balance (RM)</label>
+              <input type="number" class="form-control" name="balance" id="inputBalance" min="0" step="0.01" placeholder="0.00">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Bayaran Akhir (RM)</label>
+              <input type="number" class="form-control" name="final_payment" id="inputFinalPayment" min="0" step="0.01" placeholder="0.00">
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -448,6 +508,18 @@
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
             <span class="text-muted">Nota</span>
             <span id="dNote" class="text-dark text-end" style="max-width: 60%;"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">Deposit (RM)</span>
+            <span id="dDeposit" class="text-dark text-end" style="max-width: 60%;"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">Balance (RM)</span>
+            <span id="dBalance" class="text-dark text-end" style="max-width: 60%;"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">Final Payment (RM)</span>
+            <span id="dFinalPayment" class="text-dark text-end" style="max-width: 60%;"></span>
           </li>
         </ul>
       </div>
@@ -536,10 +608,19 @@
      ============================================================ */
   function renderCalendar() {
     const calGrid = document.getElementById('calGrid');
-    const monthLabel = document.getElementById('monthLabel');
     calGrid.innerHTML = '';
 
-    monthLabel.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+    // Sync paparan bulan & tahun
+    const monthYearDisplay = document.getElementById('monthYearDisplay');
+    if (monthYearDisplay) monthYearDisplay.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+    // Sync dropdown pilihan bulan (active state)
+    document.querySelectorAll('#monthGrid .month-btn').forEach((btn, i) => {
+      btn.classList.toggle('active', i === currentMonth);
+    });
+
+    const yearSelect = document.getElementById('selectYearDropdown');
+    if (yearSelect) yearSelect.value = currentYear;
 
     dayNames.forEach(day => {
       const el = document.createElement('div');
@@ -616,6 +697,9 @@
       event: "CUTI",
       location: "-",
       note: "-",
+      deposit: "-",
+      balance: "-",
+      final_payment: "-",
       action: "create"
     };
 
@@ -671,6 +755,9 @@
     document.getElementById('modalTitle').textContent = 'Sahkan Tempahan';
     document.getElementById('submitBtn').textContent = 'Hantar Tempahan';
     document.getElementById('inputNote').value = '';
+    document.getElementById('inputDeposit').value = '';
+    document.getElementById('inputBalance').value = '';
+    document.getElementById('inputFinalPayment').value = '';
     bookingModal.show();
   }
 
@@ -759,6 +846,9 @@
     document.getElementById('dEvent').textContent = data.event || '-';
     document.getElementById('dLocation').textContent = data.location || '-';
     document.getElementById('dNote').textContent = data.note || '-';
+    document.getElementById('dDeposit').textContent = data.deposit || '-';
+    document.getElementById('dBalance').textContent = data.balance || '-';
+    document.getElementById('dFinalPayment').textContent = data.final_payment || '-';
 
     detailsModal.show();
   }
@@ -821,6 +911,9 @@
     form.elements['event'].value = data.event || '';
     form.elements['location'].value = data.location || '';
     document.getElementById('inputNote').value = data.note || '';
+    document.getElementById('inputDeposit').value = (data.deposit === undefined || data.deposit === null || data.deposit === '') ? '' : data.deposit;
+    document.getElementById('inputBalance').value = (data.balance === undefined || data.balance === null || data.balance === '') ? '' : data.balance;
+    document.getElementById('inputFinalPayment').value = (data.final_payment === undefined || data.final_payment === null || data.final_payment === '') ? '' : data.final_payment;
     
     document.getElementById('alertBox').className = 'alert d-none';
     form.classList.remove('was-validated');
@@ -953,8 +1046,77 @@
      ============================================================ */
   function init() {
     document.getElementById('year').textContent = new Date().getFullYear();
+    populateMonthYearPicker();
     fetchDataFromSheets();
   }
+
+  /* ============================================================
+     POPULATE BULAN & TAHUN PICKER
+     ============================================================ */
+  function populateMonthYearPicker() {
+    const monthGrid = document.getElementById('monthGrid');
+    const yearSelect = document.getElementById('selectYearDropdown');
+    if (!monthGrid || !yearSelect) return;
+
+    monthGrid.innerHTML = '';
+    yearSelect.innerHTML = '';
+
+    // Grid 12 bulan (3 baris x 4 kolum)
+    monthNames.forEach((m, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'month-btn col';
+      btn.textContent = m;
+      if (i === currentMonth) btn.classList.add('active');
+      btn.onclick = () => {
+        currentMonth = i;
+        renderCalendar();
+        toggleMonthYearDropdown(); // tutup dropdown
+      };
+      monthGrid.appendChild(btn);
+    });
+
+    const startYear = today.getFullYear() - 2;
+    const endYear = today.getFullYear() + 5;
+    for (let y = startYear; y <= endYear; y++) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      if (y === currentYear) opt.selected = true;
+      yearSelect.appendChild(opt);
+    }
+
+    yearSelect.addEventListener('change', (e) => {
+      currentYear = parseInt(e.target.value);
+      renderCalendar();
+    });
+  }
+
+  /* ============================================================
+     TOGGLE DROPDOWN BULAN & TAHUN
+     ============================================================ */
+  function toggleMonthYearDropdown() {
+    const dropdown = document.getElementById('monthYearDropdown');
+    const icon = document.querySelector('#monthYearBtn i');
+    if (dropdown.style.display === 'none') {
+      dropdown.style.display = 'block';
+      if (icon) icon.classList.replace('bi-chevron-down', 'bi-chevron-up');
+    } else {
+      dropdown.style.display = 'none';
+      if (icon) icon.classList.replace('bi-chevron-up', 'bi-chevron-down');
+    }
+  }
+
+  // Tutup dropdown bila klik di luar
+  document.addEventListener('click', (e) => {
+    const picker = document.getElementById('monthYearPicker');
+    const dropdown = document.getElementById('monthYearDropdown');
+    if (picker && dropdown && !picker.contains(e.target)) {
+      dropdown.style.display = 'none';
+      const icon = document.querySelector('#monthYearBtn i');
+      if (icon) icon.classList.replace('bi-chevron-up', 'bi-chevron-down');
+    }
+  });
 
   init();
 </script>
