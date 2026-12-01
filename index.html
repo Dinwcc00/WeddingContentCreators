@@ -71,11 +71,17 @@
     .cal-day.blocked { background-color: var(--blocked); color: var(--blocked-text); text-decoration: line-through; cursor: pointer; font-weight: 500; }
     .cal-day.blocked::before { content: '\F47A'; font-family: 'bootstrap-icons'; position: absolute; font-size: 1rem; opacity: 0.5; }
 
+    .cal-day.paid { background-color: #198754; color: white; font-weight: 700; cursor: pointer; box-shadow: 0 4px 10px rgba(25, 135, 84, 0.3); }
+    .cal-day.paid:hover { background-color: #157347; }
+    .cal-day.paid::after { content: '\f058'; font-family: 'bootstrap-icons'; position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; background: white; border-radius: 50%; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; }
+    .cal-day.booked.paid { background-color: #198754; }
+
     .cal-legend { display: flex; gap: 1.5rem; justify-content: center; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
     .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
     .legend-dot.free { background: transparent; border: 1px solid var(--line); }
     .legend-dot.booked { background: var(--accent); }
     .legend-dot.blocked { background: var(--blocked); }
+    .legend-dot.paid { background: #198754; }
     .legend-dot.today { border: 1.5px solid var(--accent); }
 
     /* PAKEJ */
@@ -128,8 +134,8 @@
       align-items: center; gap: 15px;
     }
     body.is-admin .admin-badge { display: flex; }
-    #adminBtn { cursor: pointer; text-decoration: underline; opacity: 0.5; font-size: 0.8rem; }
-    #adminBtn:hover { opacity: 1; color: var(--accent); }
+    #adminBtnNav { cursor: pointer; text-decoration: underline; opacity: 0.5; font-size: 0.8rem; }
+    #adminBtnNav:hover { opacity: 1; color: var(--accent); }
     
     .btn-force-sync {
       background: transparent; border: 1px dashed var(--accent); color: var(--accent);
@@ -200,6 +206,9 @@
           <a href="https://tiktok.com/@dinwcc" target="_blank" class="btn btn-outline" style="padding: 0.5rem 1.2rem; font-size: 0.8rem;">
             <i class="bi bi-tiktok me-1"></i> TikTok
           </a>
+          <a href="#" class="btn btn-outline" style="padding: 0.5rem 1.2rem; font-size: 0.8rem;" id="adminBtnNav">
+            <i class="bi bi-shield-lock me-1"></i> Admin
+          </a>
         </li>
       </ul>
     </div>
@@ -259,6 +268,7 @@
             <span><span class="legend-dot free"></span> Available</span>
             <span><span class="legend-dot booked"></span> Booked</span>
             <span><span class="legend-dot blocked"></span> Off day</span>
+            <span><span class="legend-dot paid"></span> Dibayar Penuh</span>
           </div>
 
           <!-- Butang Tarik Data Terbaru -->
@@ -380,7 +390,6 @@
     </a>
     <p class="text-muted small mb-0">
       &copy; <span id="year"></span> Wedding Content Creator by DIN. 
-      <span id="adminBtn" class="ms-2">Admin</span>
     </p>
   </div>
 </footer>
@@ -424,6 +433,11 @@
                 <option value="Diamond">Diamond (RM 350)</option>
                 <option value="Exclusive">Exclusive (RM 400)</option>
               </select>
+              <div class="form-label" style="font-size: 0.75rem; margin-top: 4px; color: var(--muted);">Harga Pakej: <span id="pkgPriceDisplay" class="text-dark fw-bold">RM 0</span></div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Harga Pengangkutan (RM)</label>
+              <input type="number" class="form-control" name="transport" id="inputTransport" min="0" step="0.01" placeholder="0.00">
             </div>
             <div class="col-md-6">
               <label class="form-label">Jenis Majlis</label>
@@ -451,7 +465,7 @@
             </div>
             <div class="col-md-4">
               <label class="form-label">Baki / Balance (RM)</label>
-              <input type="number" class="form-control" name="balance" id="inputBalance" min="0" step="0.01" placeholder="0.00">
+              <input type="number" class="form-control" name="balance" id="inputBalance" min="0" step="0.01" placeholder="0.00" readonly>
             </div>
             <div class="col-md-4">
               <label class="form-label">Bayaran Akhir (RM)</label>
@@ -506,8 +520,8 @@
             <strong id="dLocation" class="text-dark text-end" style="max-width: 60%;"></strong>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
-            <span class="text-muted">Nota</span>
-            <span id="dNote" class="text-dark text-end" style="max-width: 60%;"></span>
+            <span class="text-muted">Pengangkutan (RM)</span>
+            <span id="dTransport" class="text-dark text-end" style="max-width: 60%;"></span>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
             <span class="text-muted">Deposit (RM)</span>
@@ -520,6 +534,14 @@
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
             <span class="text-muted">Final Payment (RM)</span>
             <span id="dFinalPayment" class="text-dark text-end" style="max-width: 60%;"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">Nota</span>
+            <span id="dNote" class="text-dark text-end" style="max-width: 60%;"></span>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">Status Bayaran</span>
+            <span id="dPaymentStatus" class="text-end fw-bold" style="max-width: 60%;"></span>
           </li>
         </ul>
       </div>
@@ -568,9 +590,45 @@
   });
 
   /* ============================================================
+     HARGA PAKEJ & AUTO-KIRAAN BAKI
+     ============================================================ */
+  const packagePrices = {
+    Silver: 250,
+    Gold: 300,
+    Diamond: 350,
+    Exclusive: 400
+  };
+
+  function formatRM(val) {
+    if (val === null || val === undefined || val === '') return '-';
+    return 'RM ' + parseFloat(val).toFixed(2);
+  }
+
+  function calculateBalance() {
+    const pkg = document.getElementById('selectPackage').value;
+    const transport = parseFloat(document.getElementById('inputTransport').value) || 0;
+    const deposit = parseFloat(document.getElementById('inputDeposit').value) || 0;
+    const pkgPrice = packagePrices[pkg] || 0;
+
+    document.getElementById('pkgPriceDisplay').textContent = formatRM(pkgPrice);
+
+    const total = pkgPrice + transport;
+    const balance = total - deposit;
+    document.getElementById('inputBalance').value = balance > 0 ? balance.toFixed(2) : '0.00';
+  }
+
+  try {
+    document.getElementById('selectPackage').addEventListener('change', calculateBalance);
+    document.getElementById('inputTransport').addEventListener('input', calculateBalance);
+    document.getElementById('inputDeposit').addEventListener('input', calculateBalance);
+  } catch (err) {
+    console.error('Payment event listener setup error:', err);
+  }
+
+  /* ============================================================
      ADMIN LOGIN (FOOTER)
      ============================================================ */
-  document.getElementById('adminBtn').addEventListener('click', () => {
+  function toggleAdminMode() {
     if (isAdminMode) {
       isAdminMode = false;
       document.body.classList.remove('is-admin');
@@ -587,6 +645,11 @@
         alert("Password salah!");
       }
     }
+  }
+
+  document.getElementById('adminBtnNav').addEventListener('click', (e) => {
+    e.preventDefault();
+    toggleAdminMode();
   });
 
   // FUNGSI FORCE SYNC
@@ -607,80 +670,100 @@
      RENDER KALENDAR
      ============================================================ */
   function renderCalendar() {
-    const calGrid = document.getElementById('calGrid');
-    calGrid.innerHTML = '';
+    try {
+      const calGrid = document.getElementById('calGrid');
+      if (!calGrid) {
+        console.error('calGrid element not found');
+        return;
+      }
+      calGrid.innerHTML = '';
 
-    // Sync paparan bulan & tahun
-    const monthYearDisplay = document.getElementById('monthYearDisplay');
-    if (monthYearDisplay) monthYearDisplay.textContent = `${monthNames[currentMonth]} ${currentYear}`;
+      // Sync paparan bulan & tahun
+      const monthYearDisplay = document.getElementById('monthYearDisplay');
+      if (monthYearDisplay) monthYearDisplay.textContent = `${monthNames[currentMonth]} ${currentYear}`;
 
-    // Sync dropdown pilihan bulan (active state)
-    document.querySelectorAll('#monthGrid .month-btn').forEach((btn, i) => {
-      btn.classList.toggle('active', i === currentMonth);
-    });
+      // Sync dropdown pilihan bulan (active state)
+      document.querySelectorAll('#monthGrid .month-btn').forEach((btn, i) => {
+        btn.classList.toggle('active', i === currentMonth);
+      });
 
-    const yearSelect = document.getElementById('selectYearDropdown');
-    if (yearSelect) yearSelect.value = currentYear;
+      const yearSelect = document.getElementById('selectYearDropdown');
+      if (yearSelect) yearSelect.value = currentYear;
 
-    dayNames.forEach(day => {
-      const el = document.createElement('div');
-      el.className = 'cal-day-name text-center';
-      el.textContent = day;
-      calGrid.appendChild(el);
-    });
-
-    const firstDay = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7;
-    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-    for (let i = 0; i < firstDay; i++) {
-      const el = document.createElement('div');
-      el.className = 'cal-day empty';
-      calGrid.appendChild(el);
-    }
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const el = document.createElement('div');
-      el.className = 'cal-day';
-      el.textContent = day;
-
-      const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const cellDate = new Date(currentYear, currentMonth, day);
-      
-      const isPast = cellDate < today;
-      const isToday = cellDate.getTime() === today.getTime();
-      
-      const bookingData = bookings.find(b => b.date === dateString);
-      const isBlocked = bookingData && bookingData.package === 'BLOCKED';
-
-      if (isPast) el.classList.add('past');
-      if (isToday) el.classList.add('today');
-      
-      if (bookingData) {
-        if (isBlocked) {
-          el.classList.add('blocked');
-          el.title = "Off day / Unavailable";
-          if (isAdminMode) {
-            el.addEventListener('click', () => openDetailsModal(bookingData, day, currentMonth, currentYear));
-          }
-        } else {
-          el.classList.add('booked');
-          el.title = "Click to view details";
-          el.addEventListener('click', () => openDetailsModal(bookingData, day, currentMonth, currentYear));
-        }
-      } 
-      else if (!isPast) {
-        el.addEventListener('click', () => {
-          if (isAdminMode) {
-            if(confirm("Adakah anda ingin letak CUTI (unavailable) pada tarikh ini?")) {
-              blockDate(dateString);
-            }
-          } else {
-            openBookingModal(dateString, day, currentMonth, currentYear);
-          }
-        });
+      if (!Array.isArray(dayNames) || dayNames.length === 0) {
+        console.error('dayNames is not valid');
+        return;
       }
 
-      calGrid.appendChild(el);
+      dayNames.forEach(day => {
+        const el = document.createElement('div');
+        el.className = 'cal-day-name text-center';
+        el.textContent = day;
+        calGrid.appendChild(el);
+      });
+
+      const firstDay = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7;
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+      if (isNaN(daysInMonth) || daysInMonth < 1) {
+        console.error('Invalid daysInMonth:', daysInMonth);
+        return;
+      }
+
+      for (let i = 0; i < firstDay; i++) {
+        const el = document.createElement('div');
+        el.className = 'cal-day empty';
+        calGrid.appendChild(el);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const el = document.createElement('div');
+        el.className = 'cal-day';
+        el.textContent = day;
+
+        const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const cellDate = new Date(currentYear, currentMonth, day);
+        
+        const isPast = cellDate < today;
+        const isToday = cellDate.getTime() === today.getTime();
+        
+        const bookingData = Array.isArray(bookings) ? bookings.find(b => b && b.date === dateString) : undefined;
+        const isBlocked = bookingData && bookingData.package === 'BLOCKED';
+
+        if (isPast) el.classList.add('past');
+        if (isToday) el.classList.add('today');
+        
+        if (bookingData) {
+          const isPaid = bookingData.fullyPaid === true || bookingData.payment_status === 'Paid';
+          if (isBlocked) {
+            el.classList.add('blocked');
+            el.title = "Off day / Unavailable";
+            if (isAdminMode) {
+              el.addEventListener('click', () => openDetailsModal(bookingData, day, currentMonth, currentYear));
+            }
+          } else {
+            el.classList.add('booked');
+            if (isPaid) el.classList.add('paid');
+            el.title = isPaid ? "Dibayar Penuh - Klik untuk lihat butiran" : "Click to view details";
+            el.addEventListener('click', () => openDetailsModal(bookingData, day, currentMonth, currentYear));
+          }
+        } 
+        else if (!isPast) {
+          el.addEventListener('click', () => {
+            if (isAdminMode) {
+              if(confirm("Adakah anda ingin letak CUTI (unavailable) pada tarikh ini?")) {
+                blockDate(dateString);
+              }
+            } else {
+              openBookingModal(dateString, day, currentMonth, currentYear);
+            }
+          });
+        }
+
+        calGrid.appendChild(el);
+      }
+    } catch (err) {
+      console.error('renderCalendar error:', err);
     }
   }
 
@@ -697,9 +780,11 @@
       event: "CUTI",
       location: "-",
       note: "-",
-      deposit: "-",
-      balance: "-",
-      final_payment: "-",
+      transport: "0",
+      deposit: "0",
+      balance: "0",
+      final_payment: "0",
+      fullyPaid: false,
       action: "create"
     };
 
@@ -846,9 +931,26 @@
     document.getElementById('dEvent').textContent = data.event || '-';
     document.getElementById('dLocation').textContent = data.location || '-';
     document.getElementById('dNote').textContent = data.note || '-';
-    document.getElementById('dDeposit').textContent = data.deposit || '-';
-    document.getElementById('dBalance').textContent = data.balance || '-';
-    document.getElementById('dFinalPayment').textContent = data.final_payment || '-';
+    document.getElementById('dTransport').textContent = formatRM(data.transport);
+    document.getElementById('dDeposit').textContent = formatRM(data.deposit);
+    document.getElementById('dBalance').textContent = formatRM(data.balance);
+    document.getElementById('dFinalPayment').textContent = formatRM(data.final_payment);
+
+    const isPaid = data.fullyPaid === true || data.payment_status === 'Paid';
+    const statusEl = document.getElementById('dPaymentStatus');
+    statusEl.textContent = isPaid ? 'Dibayar Penuh' : 'Belum Penuh';
+    statusEl.className = isPaid ? 'text-end fw-bold text-success' : 'text-end fw-bold text-warning';
+
+    // Mask nilai wang untuk bukan admin (sama macam no telefon)
+    function maskRM(val) {
+      if (val === null || val === undefined || val === '' || val === '-') return '-';
+      return 'RM xxxxx';
+    }
+
+    document.getElementById('dTransport').textContent = isAdminMode ? formatRM(data.transport) : maskRM(data.transport);
+    document.getElementById('dDeposit').textContent = isAdminMode ? formatRM(data.deposit) : maskRM(data.deposit);
+    document.getElementById('dBalance').textContent = isAdminMode ? formatRM(data.balance) : maskRM(data.balance);
+    document.getElementById('dFinalPayment').textContent = isAdminMode ? formatRM(data.final_payment) : maskRM(data.final_payment);
 
     detailsModal.show();
   }
@@ -911,9 +1013,13 @@
     form.elements['event'].value = data.event || '';
     form.elements['location'].value = data.location || '';
     document.getElementById('inputNote').value = data.note || '';
+    document.getElementById('inputTransport').value = (data.transport === undefined || data.transport === null || data.transport === '') ? '' : data.transport;
     document.getElementById('inputDeposit').value = (data.deposit === undefined || data.deposit === null || data.deposit === '') ? '' : data.deposit;
     document.getElementById('inputBalance').value = (data.balance === undefined || data.balance === null || data.balance === '') ? '' : data.balance;
     document.getElementById('inputFinalPayment').value = (data.final_payment === undefined || data.final_payment === null || data.final_payment === '') ? '' : data.final_payment;
+
+    // Trigger balance calculation for edit mode
+    setTimeout(calculateBalance, 100);
     
     document.getElementById('alertBox').className = 'alert d-none';
     form.classList.remove('was-validated');
@@ -946,6 +1052,21 @@
     const alertBox = document.getElementById('alertBox');
     const formData = new FormData(e.target);
     const data = Object.fromEntries(formData.entries());
+
+    // Kira baki automatik
+    const pkg = data.package || '';
+    const transport = parseFloat(data.transport) || 0;
+    const deposit = parseFloat(data.deposit) || 0;
+    const finalPayment = parseFloat(data.final_payment) || 0;
+    const pkgPrice = packagePrices[pkg] || 0;
+    const total = pkgPrice + transport;
+    const balance = total - deposit - finalPayment;
+    data.balance = balance > 0 ? balance.toFixed(2) : '0.00';
+    data.transport = transport.toFixed(2);
+    data.deposit = deposit.toFixed(2);
+    data.final_payment = finalPayment.toFixed(2);
+    data.fullyPaid = balance <= 0;
+    data.payment_status = balance <= 0 ? 'Paid' : 'Unpaid';
 
     if (editMode) {
       data.action = 'update';
@@ -1045,51 +1166,65 @@
      INIT
      ============================================================ */
   function init() {
-    document.getElementById('year').textContent = new Date().getFullYear();
-    populateMonthYearPicker();
-    fetchDataFromSheets();
+    try {
+      const yearEl = document.getElementById('year');
+      if (yearEl) yearEl.textContent = new Date().getFullYear();
+      populateMonthYearPicker();
+      fetchDataFromSheets();
+    } catch (err) {
+      console.error('init error:', err);
+      // Fallback: still try to render calendar
+      try { renderCalendar(); } catch (e) { console.error('fallback renderCalendar error:', e); }
+    }
   }
 
   /* ============================================================
      POPULATE BULAN & TAHUN PICKER
      ============================================================ */
   function populateMonthYearPicker() {
-    const monthGrid = document.getElementById('monthGrid');
-    const yearSelect = document.getElementById('selectYearDropdown');
-    if (!monthGrid || !yearSelect) return;
+    try {
+      const monthGrid = document.getElementById('monthGrid');
+      const yearSelect = document.getElementById('selectYearDropdown');
+      if (!monthGrid || !yearSelect) {
+        console.warn('monthGrid or yearSelect not found');
+        return;
+      }
 
-    monthGrid.innerHTML = '';
-    yearSelect.innerHTML = '';
+      monthGrid.innerHTML = '';
+      yearSelect.innerHTML = '';
 
-    // Grid 12 bulan (3 baris x 4 kolum)
-    monthNames.forEach((m, i) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'month-btn col';
-      btn.textContent = m;
-      if (i === currentMonth) btn.classList.add('active');
-      btn.onclick = () => {
-        currentMonth = i;
+      // Grid 12 bulan (3 baris x 4 kolum)
+      monthNames.forEach((m, i) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'month-btn col';
+        btn.textContent = m;
+        if (i === currentMonth) btn.classList.add('active');
+        btn.onclick = () => {
+          currentMonth = i;
+          renderCalendar();
+          toggleMonthYearDropdown(); // tutup dropdown
+        };
+        monthGrid.appendChild(btn);
+      });
+
+      const startYear = today.getFullYear() - 2;
+      const endYear = today.getFullYear() + 5;
+      for (let y = startYear; y <= endYear; y++) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        if (y === currentYear) opt.selected = true;
+        yearSelect.appendChild(opt);
+      }
+
+      yearSelect.addEventListener('change', (e) => {
+        currentYear = parseInt(e.target.value);
         renderCalendar();
-        toggleMonthYearDropdown(); // tutup dropdown
-      };
-      monthGrid.appendChild(btn);
-    });
-
-    const startYear = today.getFullYear() - 2;
-    const endYear = today.getFullYear() + 5;
-    for (let y = startYear; y <= endYear; y++) {
-      const opt = document.createElement('option');
-      opt.value = y;
-      opt.textContent = y;
-      if (y === currentYear) opt.selected = true;
-      yearSelect.appendChild(opt);
+      });
+    } catch (err) {
+      console.error('populateMonthYearPicker error:', err);
     }
-
-    yearSelect.addEventListener('change', (e) => {
-      currentYear = parseInt(e.target.value);
-      renderCalendar();
-    });
   }
 
   /* ============================================================
