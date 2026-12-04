@@ -73,7 +73,7 @@
 
     .cal-day.paid { background-color: #198754; color: white; font-weight: 700; cursor: pointer; box-shadow: 0 4px 10px rgba(25, 135, 84, 0.3); }
     .cal-day.paid:hover { background-color: #157347; }
-    .cal-day.paid::after { content: '\f058'; font-family: 'bootstrap-icons'; position: absolute; top: 3px; right: 3px; width: 10px; height: 10px; background: white; border-radius: 50%; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; }
+    .cal-day.paid::after { content: '\2713'; font-family: var(--font-body); position: absolute; top: 2px; right: 2px; bottom: auto; width: 14px; height: 14px; background: white; color: #198754; border-radius: 50%; font-size: 0.65rem; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; }
     .cal-day.booked.paid { background-color: #198754; }
 
     .cal-legend { display: flex; gap: 1.5rem; justify-content: center; margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
@@ -508,6 +508,10 @@
             </div>
           </li>
           <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <span class="text-muted">E-mel</span>
+            <strong id="dEmail" class="text-dark text-end" style="max-width: 60%; word-break: break-word;"></strong>
+          </li>
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
             <span class="text-muted">Pakej</span>
             <span id="dPackage" class="badge rounded-pill" style="background-color: var(--accent-soft); color: var(--accent-hover); font-size: 0.85rem;"></span>
           </li>
@@ -560,6 +564,30 @@
   </div>
 </div>
 
+<!-- Modal Pilihan Tindakan Admin (Tarikh Kosong) -->
+<div class="modal fade" id="adminActionModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title serif">Tindakan Admin</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center">
+        <p class="text-muted small mb-2">Tarikh dipilih:</p>
+        <p class="fw-bold mb-4" id="adminActionDateDisplay" style="color: var(--accent-hover);"></p>
+        <div class="d-grid gap-2">
+          <button type="button" class="btn btn-primary" id="adminBookDateBtn">
+            <i class="bi bi-calendar-plus me-1"></i> Buat Tempahan
+          </button>
+          <button type="button" class="btn btn-outline" id="adminBlockDateBtn">
+            <i class="bi bi-slash-circle me-1"></i> Letak Cuti (Off Day)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
@@ -585,7 +613,6 @@
   let editMode = false;
   let currentEditingDate = null;
   let currentPhoneData = '-';
-  let isTransitioningToEdit = false;
 
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const dayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -596,9 +623,12 @@
   try {
     const phoneInput = document.getElementById('phoneInput');
     if (phoneInput) {
-      phoneInput.addEventListener('input', function (e) {
-        let x = this.value.replace(/\D/g, '').match(/(\d{0,3})(\d{0,7})/);
-        this.value = !x[2] ? x[1] : x[1] + '-' + x[2];
+      phoneInput.addEventListener('input', function () {
+        const digits = this.value.replace(/\D/g, '');
+        const maxSecond = digits.startsWith('011') ? 8 : 7;
+        const part1 = digits.slice(0, 3);
+        const part2 = digits.slice(3, 3 + maxSecond);
+        this.value = part2 ? part1 + '-' + part2 : part1;
       });
     }
   } catch (err) {
@@ -624,12 +654,13 @@
     const pkg = document.getElementById('selectPackage').value;
     const transport = parseFloat(document.getElementById('inputTransport').value) || 0;
     const deposit = parseFloat(document.getElementById('inputDeposit').value) || 0;
+    const finalPayment = parseFloat(document.getElementById('inputFinalPayment').value) || 0;
     const pkgPrice = packagePrices[pkg] || 0;
 
     document.getElementById('pkgPriceDisplay').textContent = formatRM(pkgPrice);
 
     const total = pkgPrice + transport;
-    const balance = total - deposit;
+    const balance = total - deposit - finalPayment;
     document.getElementById('inputBalance').value = balance > 0 ? balance.toFixed(2) : '0.00';
   }
 
@@ -637,6 +668,7 @@
     document.getElementById('selectPackage').addEventListener('change', calculateBalance);
     document.getElementById('inputTransport').addEventListener('input', calculateBalance);
     document.getElementById('inputDeposit').addEventListener('input', calculateBalance);
+    document.getElementById('inputFinalPayment').addEventListener('input', calculateBalance);
   } catch (err) {
     console.error('Payment event listener setup error:', err);
   }
@@ -656,7 +688,7 @@
         isAdminMode = true;
         document.body.classList.add('is-admin');
         renderCalendar();
-        alert("Admin mode diaktifkan! Klik tarikh kosong untuk letak cuti, atau klik tarikh booked untuk Edit.");
+        alert("Admin mode diaktifkan! Klik tarikh kosong untuk buat tempahan atau letak cuti, atau klik tarikh booked untuk Edit/Padam.");
       } else if (pass !== null) {
         alert("Password salah!");
       }
@@ -675,7 +707,6 @@
     btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Menyinkron...';
     btn.disabled = true;
     
-    localStorage.removeItem('lastActionTime');
     await fetchDataFromSheets(true); 
     
     btn.innerHTML = originalText;
@@ -767,9 +798,7 @@
         else if (!isPast) {
           el.addEventListener('click', () => {
             if (isAdminMode) {
-              if(confirm("Adakah anda ingin letak CUTI (unavailable) pada tarikh ini?")) {
-                blockDate(dateString);
-              }
+              openAdminActionModal(dateString, day, currentMonth, currentYear);
             } else {
               openBookingModal(dateString, day, currentMonth, currentYear);
             }
@@ -781,6 +810,34 @@
     } catch (err) {
       console.error('renderCalendar error:', err);
     }
+  }
+
+  /* ============================================================
+     ADMIN: MODAL PILIHAN TINDAKAN TARIKH KOSONG
+     ============================================================ */
+  let adminActionModal;
+  try {
+    adminActionModal = new bootstrap.Modal(document.getElementById('adminActionModal'));
+  } catch (err) {
+    console.error('Admin action modal setup error:', err);
+  }
+
+  function openAdminActionModal(dateStr, day, month, year) {
+    document.getElementById('adminActionDateDisplay').textContent = `${day} ${monthNames[month]} ${year}`;
+    const bookBtn = document.getElementById('adminBookDateBtn');
+    const blockBtn = document.getElementById('adminBlockDateBtn');
+
+    bookBtn.onclick = () => {
+      adminActionModal.hide();
+      openBookingModal(dateStr, day, month, year);
+    };
+
+    blockBtn.onclick = () => {
+      adminActionModal.hide();
+      blockDate(dateStr);
+    };
+
+    adminActionModal.show();
   }
 
   /* ============================================================
@@ -804,13 +861,12 @@
       action: "create"
     };
 
-    localStorage.setItem('lastActionTime', Date.now());
-
     let localData = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY)) || [];
+    localData = localData.filter(b => b && b.date !== dateStr);
     localData.push(cutiData);
     localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(localData));
 
-    bookings.push(cutiData);
+    bookings = [...localData];
     renderCalendar();
 
     try {
@@ -819,10 +875,13 @@
         gsFormData.append(key, cutiData[key]);
       }
 
-      await fetch(CONFIG.SCRIPT_URL, {
+      const response = await fetch(CONFIG.SCRIPT_URL, {
         method: 'POST',
         body: gsFormData
       });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
       alert("Tarikh berjaya di-block!");
     } catch (error) {
@@ -860,15 +919,19 @@
     document.getElementById('alertBox').className = 'alert d-none';
     document.getElementById('modalTitle').textContent = 'Sahkan Tempahan';
     document.getElementById('submitBtn').textContent = 'Hantar Tempahan';
+    document.getElementById('submitBtn').disabled = false;
     document.getElementById('inputNote').value = '';
+    document.getElementById('inputTransport').value = '';
     document.getElementById('inputDeposit').value = '';
     document.getElementById('inputBalance').value = '';
     document.getElementById('inputFinalPayment').value = '';
+    calculateBalance();
     bookingModal.show();
   }
 
   window.pilihPakej = function(pakej) {
     document.getElementById('selectPackage').value = pakej;
+    calculateBalance();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     
     const cal = document.querySelector('.cal-wrapper');
@@ -898,14 +961,15 @@
   });
 
   function openDetailsModal(data, day, month, year) {
-    isTransitioningToEdit = false;
     isPhoneUnlocked = false;
     isPaymentUnlocked = false;
     currentEditingDate = data.date;
     currentPhoneData = data.phone || '-';
+    const isBlocked = data.package === 'BLOCKED';
     
     document.getElementById('dDate').textContent = `${day} ${monthNames[month]} ${year}`;
     document.getElementById('dName').textContent = data.name || '-';
+    document.getElementById('dEmail').textContent = data.email || '-';
     
     const phoneElement = document.getElementById('dPhone');
     const showBtn = document.getElementById('showPhoneBtn');
@@ -916,8 +980,12 @@
     if (isAdminMode) {
       phoneElement.textContent = currentPhoneData;
       showBtn.classList.add('d-none');
-      editBtn.classList.remove('d-none');
-      editBtn.onclick = () => openEditBookingModal(data);
+      if (isBlocked) {
+        editBtn.classList.add('d-none');
+      } else {
+        editBtn.classList.remove('d-none');
+        editBtn.onclick = () => openEditBookingModal(data);
+      }
       deleteBtn.classList.remove('d-none');
       deleteBtn.onclick = () => deleteBooking(data);
     } else {
@@ -957,8 +1025,13 @@
 
     const isPaid = data.fullyPaid === true || data.payment_status === 'Paid';
     const statusEl = document.getElementById('dPaymentStatus');
-    statusEl.textContent = isPaid ? 'Dibayar Penuh' : 'Belum Penuh';
-    statusEl.className = isPaid ? 'text-end fw-bold text-success' : 'text-end fw-bold text-warning';
+    if (isBlocked) {
+      statusEl.textContent = '-';
+      statusEl.className = 'text-end fw-bold text-muted';
+    } else {
+      statusEl.textContent = isPaid ? 'Dibayar Penuh' : 'Belum Penuh';
+      statusEl.className = isPaid ? 'text-end fw-bold text-success' : 'text-end fw-bold text-warning';
+    }
 
     // Mask nilai wang untuk bukan admin
     function maskRM(val) {
@@ -1018,10 +1091,8 @@
       return;
     }
 
-    localStorage.setItem('lastActionTime', Date.now());
-
     let localData = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY)) || [];
-    localData = localData.filter(b => b.date !== data.date);
+    localData = localData.filter(b => b && b.date !== data.date);
     localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(localData));
 
     bookings = [...localData];
@@ -1035,10 +1106,13 @@
         gsFormData.append(key, data[key]);
       }
 
-      await fetch(CONFIG.SCRIPT_URL, {
+      const response = await fetch(CONFIG.SCRIPT_URL, {
         method: 'POST',
         body: gsFormData
       });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
     } catch (error) {
       console.error('Ralat padam:', error);
       alert("Tempahan dipadam di peranti ini. Tetapi gagal sync padaman ke Google Sheets.");
@@ -1046,7 +1120,6 @@
   }
 
   function openEditBookingModal(data) {
-    isTransitioningToEdit = true;
     detailsModal.hide();
     
     editMode = true;
@@ -1054,6 +1127,7 @@
 
     document.getElementById('modalTitle').textContent = 'Kemaskini Tempahan';
     document.getElementById('submitBtn').textContent = 'Simpan Perubahan';
+    document.getElementById('submitBtn').disabled = false;
 
     document.getElementById('inputDate').value = data.date;
     const d = new Date(data.date + 'T00:00:00');
@@ -1071,7 +1145,7 @@
     document.getElementById('inputBalance').value = (data.balance === undefined || data.balance === null || data.balance === '') ? '' : data.balance;
     document.getElementById('inputFinalPayment').value = (data.final_payment === undefined || data.final_payment === null || data.final_payment === '') ? '' : data.final_payment;
 
-    setTimeout(calculateBalance, 100);
+    calculateBalance();
     
     document.getElementById('alertBox').className = 'alert d-none';
     form.classList.remove('was-validated');
@@ -1085,8 +1159,11 @@
     form.reset();
     form.classList.remove('was-validated');
     document.getElementById('modalTitle').textContent = 'Sahkan Tempahan';
-    document.getElementById('submitBtn').textContent = 'Hantar Tempahan';
+    const submitBtn = document.getElementById('submitBtn');
+    submitBtn.textContent = 'Hantar Tempahan';
+    submitBtn.disabled = false;
     document.getElementById('alertBox').className = 'alert d-none';
+    calculateBalance();
   });
 
   /* ============================================================
@@ -1128,13 +1205,11 @@
 
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Menyimpan...';
-    localStorage.setItem('lastActionTime', Date.now());
 
     let localData = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY)) || [];
     
-    if (editMode) {
-      localData = localData.filter(b => b.date !== currentEditingDate);
-    }
+    const targetDate = editMode ? currentEditingDate : data.date;
+    localData = localData.filter(b => b && b.date !== targetDate);
     
     localData.push(data);
     localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(localData));
@@ -1148,10 +1223,13 @@
         gsFormData.append(key, data[key]);
       }
 
-      await fetch(CONFIG.SCRIPT_URL, {
+      const response = await fetch(CONFIG.SCRIPT_URL, {
         method: 'POST',
         body: gsFormData
       });
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
       alertBox.className = 'alert alert-success';
       alertBox.innerHTML = editMode ? '<i class="bi bi-check-circle-fill me-2"></i> Tempahan berjaya dikemaskini!' : '<i class="bi bi-check-circle-fill me-2"></i> Tempahan berjaya dihantar!';
@@ -1183,30 +1261,20 @@
       try {
         const response = await fetch(CONFIG.SCRIPT_URL + '?t=' + new Date().getTime(), { cache: 'no-store' });
         
-        if (response.ok) {
-          const remoteData = await response.json();
-          
-          if (Array.isArray(remoteData)) {
-            // Jika Google Sheets memulangkan data, gabungkan dengan data local (untuk pastikan tiada data hilang)
-            if (remoteData.length > 0) {
-              // Gabungkan data remote dan local, buang yang duplicate berdasarkan tarikh
-              const combinedData = [...remoteData];
-              localBackup.forEach(localItem => {
-                if (!combinedData.find(r => r.date === localItem.date)) {
-                  combinedData.push(localItem);
-                }
-              });
-              bookings = combinedData;
-            } else {
-              // Jika Google Sheets kosong, kekalkan data local
-              bookings = localBackup;
-            }
-            localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(bookings));
-          } 
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        const remoteData = await response.json();
+        
+        if (Array.isArray(remoteData)) {
+          // Google Sheets adalah sumber utama supaya rekod yang dipadam kekal terpadam di semua peranti
+          bookings = remoteData;
+          localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(bookings));
         }
       } catch (error) {
         console.warn("Gagal ambil data dari Google Sheets, guna data local:", error);
-        bookings = localBackup; // Guna backup jika gagal
+        bookings = localBackup; // Guna backup jika gagal / offline
       }
     } else {
       bookings = localBackup;
@@ -1298,6 +1366,12 @@
     try {
       const yearEl = document.getElementById('year');
       if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+      // Muatkan cache local terlebih dahulu supaya kalendar terus memaparkan data sementara sync berjalan
+      const cached = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY));
+      if (Array.isArray(cached)) {
+        bookings = cached;
+      }
       
       // 1. Sediakan dropdown bulan & tahun
       populateMonthYearPicker();
